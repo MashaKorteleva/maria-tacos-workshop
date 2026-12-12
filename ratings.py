@@ -11,10 +11,10 @@ from typing import Optional
 
 
 def is_valid_stars(stars: int) -> bool:
-    # TODO (service step): True only for whole numbers from 1 to 5
-    raise NotImplementedError
+    return isinstance(stars, int) and not isinstance(stars, bool) and 1 <= stars <= 5
 
 
 def average(stars: list[int]) -> Optional[float]:
-    # TODO (service step): average rounded to 1 decimal, or None if there are no ratings
-    raise NotImplementedError
+    if not stars:
+        return None
+    return round(sum(stars) / len(stars), 1)
