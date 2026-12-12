@@ -95,6 +95,11 @@
   }
   .search input:focus{ outline:none; border-color:var(--coral); }
   #map{ height:280px; border-radius:14px; margin:0 0 20px; border:2px solid var(--teal); }
+  .ratingbox{ background:var(--white); border-radius:14px; padding:16px 20px; margin-bottom:20px; border-left:6px solid var(--coral); }
+  .ratingbox .score{ font-size:20px; font-weight:700; color:var(--navy); margin-bottom:10px; }
+  .ratingbox .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .ratingbox input{ font-family:inherit; font-size:15px; padding:10px 12px; border:2px solid var(--navy); border-radius:10px; }
+  .ratingbox .msg{ font-size:14px; color:var(--muted); margin-top:8px; min-height:18px; }
   .maplabel{ font-size:14px; color:var(--muted); margin-bottom:8px; }
 </style>
 </head>
@@ -223,7 +228,7 @@
           <div class="stat"><div class="num">${d.delivered}</div><div class="lbl">delivered</div></div>
           <div class="stat"><div class="num">€${d.revenue_eur}</div><div class="lbl">revenue</div></div>
         </div>
-        <!-- TODO (front-end step): the rating box goes here -->
+        <div class="ratingbox" id="ratingBox">Loading rating&hellip;</div>
         <p class="maplabel">🛵 ${withDriver.length ? 'Drivers for this restaurant' : d.restaurant} — live map</p>
         <div id="map"></div>
         <div class="menu">${d.orders.map((o,i)=>`
@@ -236,10 +241,42 @@
             <span class="badge b-${o.status}">${o.status.replace(/_/g,' ')}</span>
           </div>`).join('')}</div>`;
 
+      loadRating(d.restaurant);
       await drawDriverMap(withDriver, d.city);
     }catch(err){
       statusEl.textContent = 'Could not load that restaurant.';
     }
+  }
+
+  async function loadRating(name){
+    const box = document.getElementById('ratingBox');
+    const s = slug(name);
+    try{
+      const res = await fetch('/restaurants/' + s + '/ratings');
+      const r = await res.json();
+      const score = r.count ? ('\u2605 ' + r.average + ' (' + r.count + ' ratings)') : 'No ratings yet';
+      box.innerHTML = '<div class="score">' + score + '</div>' +
+        '<div class="row"><input id="rName" placeholder="Your name">' +
+        '<select id="rStars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>' +
+        '<button onclick="sendRating(\'' + s + '\', \'' + name.replace(/'/g, "\\'") + '\')">Rate</button></div>' +
+        '<div class="msg" id="rMsg"></div>';
+    }catch(e){
+      box.textContent = 'Could not load ratings.';
+    }
+  }
+
+  async function sendRating(s, name){
+    const customer = document.getElementById('rName').value.trim();
+    const stars = parseInt(document.getElementById('rStars').value, 10);
+    if(!customer){ document.getElementById('rMsg').textContent = 'Add your name first.'; return; }
+    const res = await fetch('/restaurants/' + s + '/ratings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({customer: customer, stars: stars})
+    });
+    if(res.status === 201){ await loadRating(name); document.getElementById('rMsg').textContent = 'Thanks for rating!'; }
+    else if(res.status === 409){ document.getElementById('rMsg').textContent = 'You already rated this restaurant.'; }
+    else { document.getElementById('rMsg').textContent = 'Something went wrong (status ' + res.status + ').'; }
   }
 
   const CITY_CENTER = {
