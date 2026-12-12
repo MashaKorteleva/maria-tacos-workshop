@@ -131,6 +131,11 @@ class Driver(BaseModel):
     lng: float
 
 
+class NewRating(BaseModel):
+    customer: str = Field(..., min_length=1, examples=["Anna"])
+    stars: int = Field(..., ge=1, le=5, examples=[4])
+
+
 class Restaurant(BaseModel):
     id: int
     name: str
@@ -428,9 +433,28 @@ def search(q: str = ""):
     }
 
 
-# TODO (API step): ratings endpoints go here
-#   POST /restaurants/{name}/ratings   body {"customer": "...", "stars": 1-5}
-#   GET  /restaurants/{name}/ratings   returns {"restaurant", "average", "count"}
+@app.post("/restaurants/{name}/ratings", status_code=201, tags=["Storefront"],
+          summary="Rate a restaurant (1 to 5 stars)")
+def add_rating(name: str, new: NewRating):
+    """One rating per customer per restaurant. A second try returns 409."""
+    restaurant = db.find_restaurant(name)
+    if restaurant is None:
+        raise HTTPException(status_code=404, detail=f"No restaurant called '{name}'.")
+    if not ratings.is_valid_stars(new.stars):
+        raise HTTPException(status_code=422, detail="Stars must be 1 to 5.")
+    if not db.save_rating(restaurant["id"], new.customer, new.stars):
+        raise HTTPException(status_code=409, detail=f"{new.customer} already rated {restaurant['name']}.")
+    return {"restaurant": restaurant["name"], "customer": new.customer, "stars": new.stars}
+
+
+@app.get("/restaurants/{name}/ratings", tags=["Storefront"],
+         summary="Average rating for a restaurant")
+def get_ratings(name: str):
+    restaurant = db.find_restaurant(name)
+    if restaurant is None:
+        raise HTTPException(status_code=404, detail=f"No restaurant called '{name}'.")
+    stars = db.get_stars(restaurant["id"])
+    return {"restaurant": restaurant["name"], "average": ratings.average(stars), "count": len(stars)}
 
 
 @app.post("/reset", tags=["Workshop"], summary="Reset everything back to the seed data")
