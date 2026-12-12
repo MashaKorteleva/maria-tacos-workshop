@@ -41,7 +41,17 @@ def init_db(restaurants: list[dict]) -> None:
                 "VALUES (?, ?, ?, ?, ?)",
                 (r["id"], r["name"], r["city"], r["cuisine"], int(r["open_now"])),
             )
-        # TODO (database step): create the ratings table here.
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS ratings (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                restaurant_id INTEGER NOT NULL REFERENCES restaurants(id),
+                customer      TEXT NOT NULL,
+                stars         INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+                UNIQUE (restaurant_id, customer)
+            )
+            """
+        )
 
 
 def find_restaurant(slug: str):
@@ -54,5 +64,22 @@ def find_restaurant(slug: str):
     return None
 
 
-# TODO (database step): save_rating(restaurant_id, customer, stars) -> bool
-# TODO (database step): get_stars(restaurant_id) -> list[int]
+def save_rating(restaurant_id: int, customer: str, stars: int) -> bool:
+    """Store a rating. Returns False if this customer already rated this restaurant."""
+    try:
+        with get_conn() as conn:
+            conn.execute(
+                "INSERT INTO ratings (restaurant_id, customer, stars) VALUES (?, ?, ?)",
+                (restaurant_id, customer, stars),
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def get_stars(restaurant_id: int) -> list[int]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT stars FROM ratings WHERE restaurant_id = ?", (restaurant_id,)
+        ).fetchall()
+    return [r["stars"] for r in rows]
