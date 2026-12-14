@@ -24,7 +24,8 @@
         "python.defaultInterpreterPath": "/usr/local/bin/python",
         "python.terminal.activateEnvironment": false,
         "workbench.startupEditor": "none",
-        "python.createEnvironment.trigger": "off"
+        "python.createEnvironment.trigger": "off",
+        "sqlite.sqlite3": "/usr/bin/sqlite3"
       }
     }
   },
