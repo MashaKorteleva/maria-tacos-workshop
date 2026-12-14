@@ -5,7 +5,8 @@ You will add a restaurant rating feature to a working app, one layer at a time.
 ## Start
 1. Click **Use this template**, then **Create a new repository**.
 2. In your new repo click **Code**, then **Codespaces**, then **Create codespace on main**.
-3. Wait about a minute. The app opens in a preview tab. Swagger is at `/docs`.
+3. Wait about a minute. Open the **Ports** tab at the bottom and click the globe icon next to port `8000`. Swagger is at `/docs`.
+   If the page shows an error, run `bash .devcontainer/start.sh` in the terminal and reload.
 
 ## The feature
 Customers rate a restaurant from 1 to 5 stars. One rating per customer per restaurant.
@@ -29,8 +30,8 @@ Check your progress any time: `python check.py`
 
 ## Stuck?
 Each step has a solution branch: `step-1-service`, `step-2-database`, `step-3-api`, `step-4-frontend`.
-Each one includes the steps before it. Compare with: `git diff main step-1-service`.
-To jump to a checkpoint: `git checkout step-2-database`.
+Each one includes the steps before it. 
+To copy one solution file into your copy: `git fetch origin step-2-database` and then `git checkout origin/step-2-database -- db.py`.
 
 ## Seeing the database
 Click `tacos.db` in the file list. The SQLite viewer shows the tables and rows.
