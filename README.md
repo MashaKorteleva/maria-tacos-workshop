@@ -31,7 +31,10 @@ Check your progress any time: `python check.py`
 ## Stuck?
 Each step has a solution branch: `step-1-service`, `step-2-database`, `step-3-api`, `step-4-frontend`.
 Each one includes the steps before it. 
-To copy one solution file into your copy: `git fetch origin step-2-database` and then `git checkout origin/step-2-database -- db.py`.
+To copy one solution file into your copy, first run this once:
+`git remote add template https://github.com/MashaKorteleva/maria-tacos-workshop.git && git fetch template`
+
+Then copy a file, for example: `git checkout template/step-2-database -- db.py`
 
 ## Seeing the database
 Click `tacos.db` in the file list. The SQLite viewer shows the tables and rows.
