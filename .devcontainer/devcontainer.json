@@ -2,7 +2,7 @@
   "name": "Maria's Tacos workshop",
   "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
   "postCreateCommand": "pip install -r requirements.txt",
-  "postStartCommand": "nohup uvicorn main:app --reload --host 0.0.0.0 --port 8000 > /tmp/uvicorn.log 2>&1 &",
+  "postStartCommand": "bash .devcontainer/start.sh",
   "forwardPorts": [
     8000
   ],
@@ -27,5 +27,6 @@
         "python.createEnvironment.trigger": "off"
       }
     }
-  }
+  },
+  "postAttachCommand": "bash .devcontainer/start.sh"
 }
