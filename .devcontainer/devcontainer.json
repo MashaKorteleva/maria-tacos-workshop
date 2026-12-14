@@ -16,7 +16,8 @@
     "vscode": {
       "extensions": [
         "ms-python.python",
-        "qwtel.sqlite-viewer"
+        "qwtel.sqlite-viewer",
+        "alexcvzz.vscode-sqlite"
       ],
       "settings": {
         "files.autoSave": "afterDelay",
