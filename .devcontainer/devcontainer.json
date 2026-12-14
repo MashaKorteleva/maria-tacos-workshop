@@ -23,7 +23,8 @@
         "files.autoSave": "afterDelay",
         "python.defaultInterpreterPath": "/usr/local/bin/python",
         "python.terminal.activateEnvironment": false,
-        "workbench.startupEditor": "none"
+        "workbench.startupEditor": "none",
+        "python.createEnvironment.trigger": "off"
       }
     }
   }
