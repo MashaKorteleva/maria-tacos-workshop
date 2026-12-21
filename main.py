@@ -60,6 +60,12 @@ def home():
     return HTMLResponse((STATIC_DIR / "index.html").read_text(encoding="utf-8"))
 
 
+@app.get("/exercise", include_in_schema=False)
+def exercise():
+    """Exercise 2: a small page where attendees type their ideas."""
+    return HTMLResponse((STATIC_DIR / "exercise.html").read_text(encoding="utf-8"))
+
+
 @app.get("/docs-link", include_in_schema=False)
 def docs_link():
     return RedirectResponse(url="/docs")
