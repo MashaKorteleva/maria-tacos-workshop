@@ -19,6 +19,9 @@
   .tabs.primary .tab{ font-size:17px; padding:10px 18px; }
   .tabs.secondary{ margin-top:14px; }
   .tabs.secondary .tab{ font-size:13px; }
+  ul.intro{ list-style:none; margin:0 0 22px; }
+  ul.intro li{ padding:4px 0; }
+  ul.intro li::before{ content:'-> '; color:var(--blue); }
   .tab.off{ opacity:.35; cursor:default; }
   .tab.off:hover{ color:var(--muted); }
   .tab.on{ color:var(--text); border-bottom-color:var(--blue); }
@@ -68,7 +71,7 @@
   <div class="tabs primary" id="stabs"></div>
   <div class="tabs secondary" id="tabs"></div>
   <div id="view"></div>
-  <div class="bar">
+  <div class="bar" id="bar">
     <button class="b" onclick="clearThis()">reset</button>
     <span class="status" id="saved"></span>
   </div>
@@ -111,7 +114,16 @@
         {id:'u9', text:'Carries the average and the count back to the page', b:'api'}
       ] }
   ];
+  const INTRO = '<div class="fn">Workshop workbook</div><div class="sub">your workspace for today\'s hands-on exercises</div>' +
+    '<ul class="intro">' +
+    '<li>One tab per part of the workshop. Each tab has exercises.</li>' +
+    '<li>We do the first exercise together. Then you continue on your own.</li>' +
+    '<li>Your work saves by itself. Look for "Saved" at the bottom.</li>' +
+    '<li>Everything goes into <b>workshop-workbook.md</b> in this Codespace. Later you can hand it to Copilot.</li>' +
+    '<li>Greyed tabs open later in the workshop.</li></ul>' +
+    '<button class="b" onclick="pickSection(\'arch\')">start with Architecture &rarr;</button>';
   const SECTIONS = [
+    { id:'intro', name:'Introduction', ready:true, ex:[], page:INTRO },
     { id:'arch', name:'Architecture', ready:true,  ex:ARCH },
     { id:'fe',   name:'Front end',    ready:false, ex:[] },
     { id:'be',   name:'Backend',      ready:false, ex:[] },
@@ -121,7 +133,7 @@
   const secOf = id => SECTIONS.find(sc=>sc.ex.some(e=>e.id===id));
   const exOf = id => EX.find(e=>e.id===id);
   const bName = id => BUCKETS.find(b=>b.id===id).name;
-  let data = {}, cur = 'ex1', curSec = 'arch', sel = null, mistakes = 0;
+  let data = {}, cur = 'ex1', curSec = 'intro', sel = null, mistakes = 0;
   EX.forEach(e => data[e.id] = {});
   const need = t => Array.isArray(t.b) ? t.b : [t.b];
   const got = (id,t) => data[id][t.id] || [];
@@ -168,7 +180,7 @@
   }
   function markdown(){
     return "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n\n" +
-      SECTIONS.filter(sc=>sc.ready).map(sc=>'## ' + sc.name + '\n\n' + sc.ex.map(e=>section(e.id)).join('\n')).join('\n');
+      SECTIONS.filter(sc=>sc.ready && sc.ex.length).map(sc=>'## ' + sc.name + '\n\n' + sc.ex.map(e=>section(e.id)).join('\n')).join('\n');
   }
   function bucketPrompt(id,bid){
     const e = exOf(id), b = BUCKETS.find(x=>x.id===bid);
@@ -185,9 +197,12 @@
     const sec = SECTIONS.find(x=>x.id===curSec);
     document.getElementById('stabs').innerHTML = SECTIONS.map(x=>{
       if(!x.ready) return '<button class="tab off" disabled>' + x.name + '</button>';
-      const full = x.ex.length && x.ex.every(y=>isFull(y.id));
+      const full = x.ex.length > 0 && x.ex.every(y=>isFull(y.id));
       return '<button class="tab' + (x.id===curSec?' on':'') + (full?' full':'') + '" onclick="pickSection(\'' + x.id + '\')">' + x.name + '</button>';
     }).join('');
+    document.getElementById('bar').style.display = sec.page ? 'none' : '';
+    document.getElementById('tabs').style.display = sec.page ? 'none' : '';
+    if(sec.page){ document.getElementById('tabs').innerHTML = ''; document.getElementById('view').innerHTML = sec.page; return; }
     document.getElementById('tabs').innerHTML = sec.ex.map(x=>'<button class="tab' + (x.id===cur?' on':'') + (isFull(x.id)?' full':'') + '" onclick="pick(\'' + x.id + '\')">' + x.tab + '</button>').join('');
     let h = '<div class="fn">' + e.heading + '</div><div class="sub">drag each task into the layer that does it</div>';
     const left = unplaced(cur);
@@ -207,7 +222,7 @@
     document.getElementById('view').innerHTML = h;
   }
   function pick(id){ cur = id; curSec = secOf(id).id; sel = null; render(); }
-  function pickSection(sid){ const sc = SECTIONS.find(x=>x.id===sid); if(!sc || !sc.ready) return; curSec = sid; cur = sc.ex[0].id; sel = null; render(); }
+  function pickSection(sid){ const sc = SECTIONS.find(x=>x.id===sid); if(!sc || !sc.ready) return; curSec = sid; if(sc.ex.length) cur = sc.ex[0].id; sel = null; render(); }
 
   // ---------- drag and drop (and click to place) ----------
   function place(tid, bid){
