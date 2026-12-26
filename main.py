@@ -70,7 +70,7 @@ def exercise():
 import json
 
 WORKBOOK_JSON = Path(__file__).parent / ".workbook.json"
-WORKBOOK_MD = Path(__file__).parent / "workshop-answers.md"
+WORKBOOK_MD = Path(__file__).parent / "workshop-workbook.md"
 
 
 @app.get("/exercise-assets/{name}", include_in_schema=False)

@@ -12,11 +12,15 @@
   .top a{ margin-left:auto; color:var(--muted); text-decoration:none; }
   .top a:hover{ color:var(--blue); }
   .wrap{ max-width:1100px; margin:0 auto; padding:24px; }
-  .section{ font-size:22px; margin-bottom:14px; }
-  .section::before{ content:'## '; color:var(--muted); }
   .tabs{ display:flex; gap:4px; margin-bottom:24px; border-bottom:1px solid var(--line); }
   .tab{ background:none; border:none; border-bottom:2px solid transparent; color:var(--muted); font:inherit; padding:8px 14px; cursor:pointer; margin-bottom:-1px; }
   .tab:hover{ color:var(--text); }
+  .tabs.primary{ margin-bottom:0; }
+  .tabs.primary .tab{ font-size:17px; padding:10px 18px; }
+  .tabs.secondary{ margin-top:14px; }
+  .tabs.secondary .tab{ font-size:13px; }
+  .tab.off{ opacity:.35; cursor:default; }
+  .tab.off:hover{ color:var(--muted); }
   .tab.on{ color:var(--text); border-bottom-color:var(--blue); }
   .tab.full::after{ content:' ✓'; color:var(--green); }
   .fn{ font-size:18px; margin-bottom:4px; }
@@ -58,10 +62,10 @@
 </style>
 </head>
 <body>
-<div class="top"><span class="name">workshop-answers.md</span><a href="/">&larr; app</a></div>
+<div class="top"><span class="name">workshop-workbook.md</span><a href="/">&larr; app</a></div>
 <div class="wrap">
-  <div class="section">Architecture</div>
-  <div class="tabs" id="tabs"></div>
+  <div class="tabs primary" id="stabs"></div>
+  <div class="tabs secondary" id="tabs"></div>
   <div id="view"></div>
   <div class="bar">
     <button class="b" onclick="clearThis()">reset</button>
@@ -84,7 +88,7 @@
     api:'<svg viewBox="0 0 40 40"><circle cx="11" cy="20" r="9" fill="#1f7482"/><circle cx="29" cy="20" r="9" fill="#1f7482"/><rect x="17" y="15" width="6" height="10" fill="#f5f7fa"/></svg>',
     host:'<svg viewBox="0 0 40 40"><path d="M11 32a8 8 0 0 1-1-15.9A10 10 0 0 1 29.5 14 8.5 8.5 0 0 1 30 32z" fill="#1f7482"/></svg>'
   };
-  const EX = [
+  const ARCH = [
     { id:'ex1', tab:'Exercise 1: together', title:'Customer submits a rating', heading:'Customer submits a rating workflow',
       tasks:[
         {id:'t1', text:'Checks the rating is valid', b:'be'},
@@ -106,9 +110,17 @@
         {id:'u9', text:'Carries the average and the count back to the page', b:'api'}
       ] }
   ];
+  const SECTIONS = [
+    { id:'arch', name:'Architecture', ready:true,  ex:ARCH },
+    { id:'fe',   name:'Front end',    ready:false, ex:[] },
+    { id:'be',   name:'Backend',      ready:false, ex:[] },
+    { id:'sql',  name:'SQL',          ready:false, ex:[] }
+  ];
+  const EX = SECTIONS.flatMap(sc=>sc.ex);
+  const secOf = id => SECTIONS.find(sc=>sc.ex.some(e=>e.id===id));
   const exOf = id => EX.find(e=>e.id===id);
   const bName = id => BUCKETS.find(b=>b.id===id).name;
-  let data = {}, cur = 'ex1', sel = null, mistakes = 0;
+  let data = {}, cur = 'ex1', curSec = 'arch', sel = null, mistakes = 0;
   EX.forEach(e => data[e.id] = {});
   const placedIn = (id,bid)=> exOf(id).tasks.filter(t=>data[id][t.id]===bid);
   const unplaced = id => exOf(id).tasks.filter(t=>!data[id][t.id]);
@@ -152,7 +164,8 @@
     return t;
   }
   function markdown(){
-    return "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n\n## Architecture\n\n" + EX.map(e=>section(e.id)).join('\n');
+    return "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n\n" +
+      SECTIONS.filter(sc=>sc.ready).map(sc=>'## ' + sc.name + '\n\n' + sc.ex.map(e=>section(e.id)).join('\n')).join('\n');
   }
   function bucketPrompt(id,bid){
     const e = exOf(id), b = BUCKETS.find(x=>x.id===bid);
@@ -166,7 +179,13 @@
   // ---------- rendering ----------
   function render(){
     const e = exOf(cur);
-    document.getElementById('tabs').innerHTML = EX.map(x=>'<button class="tab' + (x.id===cur?' on':'') + (isFull(x.id)?' full':'') + '" onclick="pick(\'' + x.id + '\')">' + x.tab + '</button>').join('');
+    const sec = SECTIONS.find(x=>x.id===curSec);
+    document.getElementById('stabs').innerHTML = SECTIONS.map(x=>{
+      if(!x.ready) return '<button class="tab off" disabled>' + x.name + '</button>';
+      const full = x.ex.length && x.ex.every(y=>isFull(y.id));
+      return '<button class="tab' + (x.id===curSec?' on':'') + (full?' full':'') + '" onclick="pickSection(\'' + x.id + '\')">' + x.name + '</button>';
+    }).join('');
+    document.getElementById('tabs').innerHTML = sec.ex.map(x=>'<button class="tab' + (x.id===cur?' on':'') + (isFull(x.id)?' full':'') + '" onclick="pick(\'' + x.id + '\')">' + x.tab + '</button>').join('');
     let h = '<div class="fn">' + e.heading + '</div><div class="sub">drag each task into the layer that does it</div>';
     const left = unplaced(cur);
     h += '<div class="board"><div class="tasks"><h3>tasks</h3>' +
@@ -180,7 +199,8 @@
     }).join('') + '</div></div>';
     document.getElementById('view').innerHTML = h;
   }
-  function pick(id){ cur = id; sel = null; render(); }
+  function pick(id){ cur = id; curSec = secOf(id).id; sel = null; render(); }
+  function pickSection(sid){ const sc = SECTIONS.find(x=>x.id===sid); if(!sc || !sc.ready) return; curSec = sid; cur = sc.ex[0].id; sel = null; render(); }
 
   // ---------- drag and drop (and click to place) ----------
   function place(tid, bid){
