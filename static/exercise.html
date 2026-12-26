@@ -25,6 +25,11 @@
   button.b{ background:none; border:1px solid var(--line); color:var(--text); font:inherit; padding:4px 12px; border-radius:6px; cursor:pointer; }
   button.b:hover:not(:disabled){ border-color:var(--blue); color:var(--blue); }
   button.b:disabled{ opacity:.35; cursor:default; }
+  .flow{ display:grid; grid-template-columns:1fr 26px 1fr 26px 1fr 26px 1fr; align-items:stretch; margin-top:20px; }
+  .flow .col{ color:var(--muted); font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding-bottom:6px; }
+  .flow .node{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 10px; font-size:13px; line-height:1.45; }
+  .flow .node.blank{ border-style:dashed; color:var(--muted); display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .flow .arr{ color:var(--blue); display:flex; align-items:center; justify-content:center; font-size:16px; }
   .card{ margin-top:22px; padding-left:14px; border-left:2px solid var(--line); transition:border-color .15s; }
   .card.done{ border-left-color:var(--green); }
   .card .h{ display:flex; align-items:baseline; gap:12px; }
@@ -61,8 +66,10 @@
     { name:'Database', q:'What is stored or read?', file:'db.py', job:'the database (what is stored and read)' }
   ];
   const EX = [
-    { id:'ex1', tab:'1 together', title:'Customer submits a rating', hint:'', timer:false },
-    { id:'ex2', tab:'2 your turn', title:'Restaurant shows its average and number of ratings', hint:'', timer:true }
+    { id:'ex1', tab:'1 together', title:'Customer submits a rating', hint:'', timer:false, arrow:'\u2192',
+      flow:['Customer submits a rating','Rating is sent to the backend','Checks the rating is valid, then asks the database to save it','Stores the rating, the customer and the date'] },
+    { id:'ex2', tab:'2 your turn', title:'Restaurant shows its average and number of ratings', hint:'', timer:true, arrow:'\u2194',
+      flow:['Restaurant shows its average and number of ratings',null,null,null] }
   ];
   let data = {};   // { ex1:[4 strings], ex2:[4 strings] }
   let cur = 'ex1';
@@ -123,7 +130,8 @@
       return '<button class="tab' + (x.id===cur?' on':'') + (full?' full':'') + '" onclick="pick(\'' + x.id + '\')">' + x.tab + '</button>';
     }).join('');
     let h = '<div class="fn">' + e.title + '</div>';
-    h += '<div class="timer">' + (e.timer ? '<span class="time" id="time">3:00</span><button class="b" id="startBtn" onclick="startTimer()">start 3 min</button>' : '') + '</div>';
+    h += flowHtml(e);
+    if(e.timer) h += '<div class="timer"><span class="time" id="time">3:00</span><button class="b" id="startBtn" onclick="startTimer()">start 3 min</button></div>';
     PARTS.forEach((p,i)=>{
       h += '<div class="card" id="c' + i + '"><div class="h"><b>' + p.name + '</b><span class="file">' + p.file + '</span></div><div class="q">' + p.q + '</div>' +
         '<textarea id="a' + i + '" maxlength="160" spellcheck="false"></textarea>' +
@@ -146,6 +154,16 @@
       if(filled) n++;
     });
     document.querySelectorAll('.tab').forEach((t,k)=> t.classList.toggle('full', data[EX[k].id].every(v=>v.trim())));
+  }
+  function flowHtml(e){
+    let heads='', nodes='';
+    PARTS.forEach((p,i)=>{
+      const sep = i<3 ? '<div></div>' : '';
+      heads += '<div class="col">' + p.name + '</div>' + sep;
+      const t = e.flow[i];
+      nodes += (t ? '<div class="node">' + t + '</div>' : '<div class="node blank">?</div>') + (i<3 ? '<div class="arr">' + e.arrow + '</div>' : '');
+    });
+    return '<div class="flow">' + heads + nodes + '</div>';
   }
   function pick(id){ cur = id; clearInterval(tick); render(); }
 
