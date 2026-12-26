@@ -12,6 +12,8 @@
   .top a{ margin-left:auto; color:var(--muted); text-decoration:none; }
   .top a:hover{ color:var(--blue); }
   .wrap{ max-width:1100px; margin:0 auto; padding:24px; }
+  .section{ font-size:22px; margin-bottom:14px; }
+  .section::before{ content:'## '; color:var(--muted); }
   .tabs{ display:flex; gap:4px; margin-bottom:24px; border-bottom:1px solid var(--line); }
   .tab{ background:none; border:none; border-bottom:2px solid transparent; color:var(--muted); font:inherit; padding:8px 14px; cursor:pointer; margin-bottom:-1px; }
   .tab:hover{ color:var(--text); }
@@ -21,9 +23,6 @@
   .fn::before{ content:'# '; color:var(--muted); }
   .sub{ color:var(--muted); margin-bottom:16px; }
   .sub::before{ content:'// '; }
-  details.mock{ margin-bottom:16px; }
-  details.mock summary{ color:var(--muted); cursor:pointer; }
-  details.mock img{ display:block; width:100%; max-width:560px; margin-top:8px; border:1px solid var(--line); border-radius:8px; }
   button.b{ background:none; border:1px solid var(--line); color:var(--text); font:inherit; padding:4px 12px; border-radius:6px; cursor:pointer; }
   button.b:hover:not(:disabled){ border-color:var(--blue); color:var(--blue); }
   button.b:disabled{ opacity:.35; cursor:default; }
@@ -61,11 +60,10 @@
 <body>
 <div class="top"><span class="name">workshop-answers.md</span><a href="/">&larr; app</a></div>
 <div class="wrap">
+  <div class="section">Architecture</div>
   <div class="tabs" id="tabs"></div>
   <div id="view"></div>
   <div class="bar">
-    <button class="b" onclick="copyPlan()">copy plan</button>
-    <button class="b" onclick="download()">download .md</button>
     <button class="b" onclick="clearThis()">reset</button>
     <span class="status" id="saved"></span>
   </div>
@@ -73,7 +71,7 @@
 
 <script>
   const BUCKETS = [
-    { id:'fe',   name:'Front end',       sub:'HTML, CSS, JavaScript',           file:'static/index.html', job:'the front end (the page the customer sees)' },
+    { id:'fe',   name:'Front end',       sub:'Screens, forms, messages',           file:'static/index.html', job:'the front end (the page the customer sees)' },
     { id:'be',   name:'Backend service', sub:'Rules, validation, calculations', file:'ratings.py',        job:'the backend service (the rules and calculations)' },
     { id:'db',   name:'Database',        sub:'Stores the data',                 file:'db.py',             job:'the database (what is stored and read)' },
     { id:'api',  name:'API',             sub:'Connects the page to the rules',  file:'main.py',           job:'the API (the routes between the page and the backend)' },
@@ -87,7 +85,7 @@
     host:'<svg viewBox="0 0 40 40"><path d="M11 32a8 8 0 0 1-1-15.9A10 10 0 0 1 29.5 14 8.5 8.5 0 0 1 30 32z" fill="#1f7482"/></svg>'
   };
   const EX = [
-    { id:'ex1', tab:'1 together', title:'Customer submits a rating', heading:'Customer submits a rating workflow', mock:true,
+    { id:'ex1', tab:'Exercise 1: together', title:'Customer submits a rating', heading:'Customer submits a rating workflow',
       tasks:[
         {id:'t1', text:'Checks the rating is valid', b:'be'},
         {id:'t2', text:'Customer submits a rating', b:'fe'},
@@ -95,7 +93,7 @@
         {id:'t4', text:'Rating is sent to the backend', b:'api'},
         {id:'t5', text:'Stores the rating, the customer and the date', b:'db'}
       ] },
-    { id:'ex2', tab:'2 your turn', title:'Restaurant shows its average and number of ratings', heading:'Restaurant shows its average and number of ratings', mock:false,
+    { id:'ex2', tab:'Exercise 2: your turn', title:'Restaurant shows its average and number of ratings', heading:'Restaurant shows its average and number of ratings',
       tasks:[
         {id:'u1', text:'Calculates the average of all ratings', b:'be'},
         {id:'u2', text:'Shows the average rating on the restaurant page', b:'fe'},
@@ -131,30 +129,30 @@
   function queueSave(){
     try{ localStorage.setItem(LS, JSON.stringify(data)); }catch(e){}
     clearTimeout(saveTimer);
-    document.getElementById('saved').textContent = 'saving...';
+    document.getElementById('saved').textContent = '';
     saveTimer = setTimeout(async ()=>{
       const s = document.getElementById('saved');
       try{
         const r = await fetch('/api/workbook', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({answers:data, markdown:markdown()})});
-        s.textContent = r.ok ? 'saved' : 'saved in browser only';
-      }catch(e){ s.textContent = 'saved in browser only'; }
+        s.textContent = r.ok ? 'Saved' : 'Saved in browser only';
+      }catch(e){ s.textContent = 'Saved in browser only'; }
     }, 600);
   }
 
   // ---------- markdown + prompts ----------
   function section(id){
     const e = exOf(id);
-    let t = '## ' + e.tab + '\n\nFunction: ' + e.title + '\n';
+    let t = '### ' + e.tab + '\n\nFunction: ' + e.title + '\n';
     BUCKETS.forEach(b=>{
       const l = placedIn(id,b.id);
-      t += '\n### ' + b.name + '\n\n' + (l.length ? l.map(x=>'- ' + x.text).join('\n') : '-') + '\n';
+      t += '\n#### ' + b.name + '\n\n' + (l.length ? l.map(x=>'- ' + x.text).join('\n') : '-') + '\n';
     });
     const u = unplaced(id);
-    if(u.length) t += '\n### Not placed yet\n\n' + u.map(x=>'- ' + x.text).join('\n') + '\n';
+    if(u.length) t += '\n#### Not placed yet\n\n' + u.map(x=>'- ' + x.text).join('\n') + '\n';
     return t;
   }
   function markdown(){
-    return "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n\n" + EX.map(e=>section(e.id)).join('\n');
+    return "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n\n## Architecture\n\n" + EX.map(e=>section(e.id)).join('\n');
   }
   function bucketPrompt(id,bid){
     const e = exOf(id), b = BUCKETS.find(x=>x.id===bid);
@@ -170,7 +168,6 @@
     const e = exOf(cur);
     document.getElementById('tabs').innerHTML = EX.map(x=>'<button class="tab' + (x.id===cur?' on':'') + (isFull(x.id)?' full':'') + '" onclick="pick(\'' + x.id + '\')">' + x.tab + '</button>').join('');
     let h = '<div class="fn">' + e.heading + '</div><div class="sub">drag each task into the layer that does it</div>';
-    if(e.mock) h += '<details class="mock"><summary>mockup</summary><img src="/exercise-assets/rating-mockup.png" alt="Mockup of the rating feature"></details>';
     const left = unplaced(cur);
     h += '<div class="board"><div class="tasks"><h3>tasks</h3>' +
       (left.length ? left.map(t=>'<div class="chip' + (sel===t.id?' sel':'') + '" draggable="true" data-t="' + t.id + '">' + t.text + '</div>').join('') :
@@ -213,12 +210,6 @@
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(()=>say(ok), ()=>say('copy failed'));
     } else say('copy failed');
-  }
-  function copyPlan(){ copy(section(cur), 'copied'); }
-  function download(){
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([markdown()], {type:'text/markdown'}));
-    a.download = 'workshop-answers.md'; a.click();
   }
   function clearThis(){ data[cur] = {}; mistakes = 0; sel = null; queueSave(); render(); }
 
