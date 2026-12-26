@@ -36,6 +36,7 @@
   .board{ display:grid; grid-template-columns:260px 1fr; gap:24px; align-items:start; }
   .tasks h3{ font-size:12px; font-weight:400; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:10px; }
   .chip{ background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px; cursor:grab; user-select:none; line-height:1.45; }
+  .chip .multi{ display:block; margin-top:4px; font-size:12px; color:var(--blue); }
   .chip:hover{ border-color:var(--blue); }
   .chip.sel{ border-color:var(--blue); box-shadow:0 0 0 2px rgba(88,166,255,.3); }
   .chip.dragging{ opacity:.4; }
@@ -100,12 +101,12 @@
     { id:'ex2', tab:'Exercise 2: your turn', title:'Restaurant shows its average and number of ratings', heading:'Restaurant shows its average and number of ratings',
       tasks:[
         {id:'u1', text:'Calculates the average of all ratings', b:'be'},
-        {id:'u2', text:'Shows the average rating on the restaurant page', b:'fe'},
-        {id:'u3', text:'Reads all ratings of one restaurant', b:'db'},
-        {id:'u4', text:'Defines what the page sends and what comes back', b:'api'},
-        {id:'u5', text:'Blocks a second rating from the same customer', b:'be'},
+        {id:'u2', text:'Shows the average rating and number of ratings on the restaurant page', b:'fe'},
+        {id:'u3', text:'One rating per customer per restaurant', b:['be','db']},
+        {id:'u4', text:'Reads all ratings of one restaurant', b:'db'},
+        {id:'u5', text:'Bad input gets a clear error message', b:['fe','api','be']},
         {id:'u6', text:'Runs the app on a server that is always on', b:'host'},
-        {id:'u7', text:'Shows the customer a clear error message', b:'fe'},
+        {id:'u7', text:'Defines what the page sends and what comes back', b:'api'},
         {id:'u8', text:'Keeps ratings safe when the app restarts', b:'db'},
         {id:'u9', text:'Carries the average and the count back to the page', b:'api'}
       ] }
@@ -122,14 +123,16 @@
   const bName = id => BUCKETS.find(b=>b.id===id).name;
   let data = {}, cur = 'ex1', curSec = 'arch', sel = null, mistakes = 0;
   EX.forEach(e => data[e.id] = {});
-  const placedIn = (id,bid)=> exOf(id).tasks.filter(t=>data[id][t.id]===bid);
-  const unplaced = id => exOf(id).tasks.filter(t=>!data[id][t.id]);
+  const need = t => Array.isArray(t.b) ? t.b : [t.b];
+  const got = (id,t) => data[id][t.id] || [];
+  const placedIn = (id,bid)=> exOf(id).tasks.filter(t=>got(id,t).includes(bid));
+  const unplaced = id => exOf(id).tasks.filter(t=>got(id,t).length < need(t).length);
   const isFull = id => unplaced(id).length === 0;
 
   // ---------- storage: server file first, browser as backup ----------
   const LS = 'workbook-answers-v3';
   let saveTimer = null;
-  function clean(e, raw){ const o={}; if(raw) e.tasks.forEach(t=>{ if(raw[t.id]===t.b) o[t.id]=t.b; }); return o; }
+  function clean(e, raw){ const o={}; if(raw) e.tasks.forEach(t=>{ const v = [].concat(raw[t.id]||[]).filter(x=>need(t).includes(x)); if(v.length) o[t.id]=[...new Set(v)]; }); return o; }
   function loadLocal(){ try{ const d = JSON.parse(localStorage.getItem(LS)||'null'); if(d) EX.forEach(e=>{ data[e.id]=clean(e,d[e.id]); }); }catch(e){} }
   async function loadServer(){
     try{
@@ -189,7 +192,11 @@
     let h = '<div class="fn">' + e.heading + '</div><div class="sub">drag each task into the layer that does it</div>';
     const left = unplaced(cur);
     h += '<div class="board"><div class="tasks"><h3>tasks</h3>' +
-      (left.length ? left.map(t=>'<div class="chip' + (sel===t.id?' sel':'') + '" draggable="true" data-t="' + t.id + '">' + t.text + '</div>').join('') :
+      (left.length ? left.map(t=>{
+        const n = need(t).length, r = n - got(cur,t).length;
+        const note = n > 1 ? '<span class="multi">' + (r===n ? 'touches ' + n + ' layers' : r + ' more layer' + (r>1?'s':'')) + '</span>' : '';
+        return '<div class="chip' + (sel===t.id?' sel':'') + '" draggable="true" data-t="' + t.id + '">' + t.text + note + '</div>';
+      }).join('') :
         '<div class="alldone">all placed' + (mistakes ? ' (' + mistakes + ' retries)' : '') + '</div>') + '</div>';
     h += '<div class="diagram">' + BUCKETS.map(b=>{
       const l = placedIn(cur,b.id);
@@ -204,9 +211,14 @@
 
   // ---------- drag and drop (and click to place) ----------
   function place(tid, bid){
-    const t = exOf(cur).tasks.find(x=>x.id===tid); if(!t || data[cur][tid]) return;
-    if(t.b === bid){ data[cur][tid] = bid; sel = null; queueSave(); render(); }
-    else {
+    const t = exOf(cur).tasks.find(x=>x.id===tid); if(!t) return;
+    const have = got(cur,t);
+    if(have.includes(bid)) return;
+    if(need(t).includes(bid)){
+      data[cur][tid] = have.concat(bid);
+      if(data[cur][tid].length >= need(t).length) sel = null;
+      queueSave(); render();
+    } else {
       mistakes++;
       const el = document.querySelector('.bk[data-b="' + bid + '"]');
       if(el){ el.classList.add('bad'); setTimeout(()=>el.classList.remove('bad'), 500); }
