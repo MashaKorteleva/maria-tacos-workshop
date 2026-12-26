@@ -7,7 +7,7 @@ Swagger playground is auto-generated at  /docs
 
 from fastapi import FastAPI, HTTPException, Security, status
 from fastapi.security import APIKeyHeader
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import RedirectResponse, HTMLResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional, Literal
@@ -71,11 +71,15 @@ import json
 
 WORKBOOK_JSON = Path(__file__).parent / ".workbook.json"
 WORKBOOK_MD = Path(__file__).parent / "workshop-answers.md"
-WORKBOOK_PARTS = ["Front end", "API", "Backend service", "Database"]
-WORKBOOK_EXERCISES = [
-    ("ex1", "Exercise 1: together", "Customer submits a rating"),
-    ("ex2", "Exercise 2: your turn", "Restaurant shows its average and number of ratings"),
-]
+
+
+@app.get("/exercise-assets/{name}", include_in_schema=False)
+def exercise_asset(name: str):
+    """Images used on the workbook page (only .png files in static/)."""
+    path = STATIC_DIR / name
+    if path.suffix != ".png" or path.parent != STATIC_DIR or not path.exists():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(path)
 
 
 @app.get("/api/workbook", include_in_schema=False)
@@ -85,17 +89,15 @@ def workbook_load():
     return {}
 
 
+class WorkbookSave(BaseModel):
+    answers: dict
+    markdown: str = Field(max_length=20000)
+
+
 @app.post("/api/workbook", include_in_schema=False)
-def workbook_save(answers: dict[str, list[str]]):
-    clean = {k: [str(v)[:160] for v in (answers.get(k) or [])][:4] for k, _, _ in WORKBOOK_EXERCISES}
-    WORKBOOK_JSON.write_text(json.dumps(clean), encoding="utf-8")
-    md = "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n"
-    for key, tab, title in WORKBOOK_EXERCISES:
-        md += f"\n## {tab}\n\nFunction: {title}\n\n"
-        vals = clean[key] + [""] * 4
-        for name, val in zip(WORKBOOK_PARTS, vals):
-            md += f"- **{name}:** {val.strip() or '-'}\n"
-    WORKBOOK_MD.write_text(md, encoding="utf-8")
+def workbook_save(body: WorkbookSave):
+    WORKBOOK_JSON.write_text(json.dumps(body.answers), encoding="utf-8")
+    WORKBOOK_MD.write_text(body.markdown, encoding="utf-8")
     return {"saved": True}
 
 

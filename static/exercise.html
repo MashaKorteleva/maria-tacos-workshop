@@ -39,7 +39,10 @@
   .card .h{ display:flex; align-items:baseline; gap:12px; }
   .card .h b{ font-weight:600; }
   .card .h .file{ color:var(--muted); }
-  .card .q{ color:var(--muted); }
+  .card .q{ color:var(--muted); margin-top:8px; }
+  .mock{ margin-top:22px; }
+  .mock .mh{ color:var(--muted); font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
+  .mock img{ display:block; width:100%; max-width:640px; border:1px solid var(--line); border-radius:8px; }
   .card .q::before{ content:'// '; }
   textarea{ width:100%; min-height:58px; margin-top:6px; resize:vertical; font:inherit; font-size:14px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; }
   textarea::placeholder{ color:#484f58; }
@@ -70,24 +73,42 @@
     { name:'Database', q:'What is stored or read?', file:'db.py', job:'the database (what is stored and read)' }
   ];
   const EX = [
-    { id:'ex1', tab:'1 together', title:'Customer submits a rating', hint:'', timer:false, arrow:'single', icon:'person', pill:'WRITE: data in',
-      flow:['Customer submits a rating','Rating is sent to the backend','Checks the rating is valid, then asks the database to save it','Stores the rating, the customer and the date'] },
-    { id:'ex2', tab:'2 your turn', title:'Restaurant shows its average and number of ratings', hint:'', timer:true, arrow:'double', icon:'screen', pill:'READ: data out',
-      flow:['Restaurant shows its average and number of ratings',null,null,null] }
+    { id:'ex1', tab:'1 together', title:'Customer submits a rating', heading:'Customer submits a rating workflow', mock:true, timer:false, arrow:'single', icon:'person', pill:'WRITE: data in',
+      flow:['Customer submits a rating','Rating is sent to the backend','Checks the rating is valid, then asks the database to save it','Stores the rating, the customer and the date'],
+      qs:[
+        ['What is the front end responsible for in this feature, and what is it not?','What does it send to the next layer?'],
+        ['Why does the page talk to the API and not to the database directly?','What goes in the request and what comes back?'],
+        ['Which rules live here and not in the front end?','What does it ask the database to do?'],
+        ['What does it need to remember for this feature?','Who is allowed to talk to it, and who is not?']
+      ] },
+    { id:'ex2', tab:'2 your turn', title:'Restaurant shows its average and number of ratings', heading:'Restaurant shows its average and number of ratings', mock:false, timer:true, arrow:'double', icon:'screen', pill:'READ: data out',
+      flow:['Restaurant shows its average and number of ratings',null,null,null],
+      qs:PARTS.map(p=>[p.q]) }
   ];
-  let data = {};   // { ex1:[4 strings], ex2:[4 strings] }
+  function exOf(id){ return EX.find(e=>e.id===id); }
+  function norm(e, raw){
+    return PARTS.map((p,i)=>{
+      const n = e.qs[i].length, v = raw && raw[i];
+      const arr = Array.isArray(v) ? v.slice() : (typeof v === 'string' ? [v] : []);
+      while(arr.length < n) arr.push('');
+      return arr.slice(0, n);
+    });
+  }
+  let data = {};
   let cur = 'ex1';
-  EX.forEach(e => data[e.id] = ['','','','']);
+  EX.forEach(e => data[e.id] = norm(e, null));
+  const partDone = (id,i)=> data[id][i].every(v=>v.trim());
+  const partAny = (id,i)=> data[id][i].some(v=>v.trim());
 
   // ---------- storage: server file first, browser as backup ----------
-  const LS = 'workbook-answers';
+  const LS = 'workbook-answers-v2';
   let saveTimer = null;
-  function loadLocal(){ try{ const d = JSON.parse(localStorage.getItem(LS)||'null'); if(d) EX.forEach(e=>{ if(d[e.id]) data[e.id]=d[e.id]; }); }catch(e){} }
+  function loadLocal(){ try{ const d = JSON.parse(localStorage.getItem(LS)||'null'); if(d) EX.forEach(e=>{ if(d[e.id]) data[e.id]=norm(e,d[e.id]); }); }catch(e){} }
   async function loadServer(){
     try{
       const r = await fetch('/api/workbook'); if(!r.ok) return;
       const d = await r.json();
-      EX.forEach(e=>{ if(d[e.id] && d[e.id].some(v=>v)) data[e.id]=d[e.id]; });
+      EX.forEach(e=>{ if(d[e.id]){ const n = norm(e,d[e.id]); if(n.some(a=>a.some(v=>v))) data[e.id]=n; } });
     }catch(e){}
   }
   function queueSave(){
@@ -97,32 +118,35 @@
     saveTimer = setTimeout(async ()=>{
       const s = document.getElementById('saved');
       try{
-        const r = await fetch('/api/workbook', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+        const r = await fetch('/api/workbook', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({answers:data, markdown:markdown()})});
         s.textContent = r.ok ? 'saved' : 'saved in browser only';
       }catch(e){ s.textContent = 'saved in browser only'; }
     }, 600);
   }
 
   // ---------- markdown + prompts ----------
-  function exOf(id){ return EX.find(e=>e.id===id); }
+  function qaLines(id,i,indent){
+    const e = exOf(id);
+    return e.qs[i].map((q,k)=> indent + '- Q: ' + q + '\n' + indent + '  A: ' + (data[id][i][k].trim() || '-')).join('\n');
+  }
   function markdown(){
     let t = "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n";
     EX.forEach(e=>{
-      t += '\n## ' + e.tab + '\n\nFunction: ' + e.title + '\n\n';
-      PARTS.forEach((p,i)=>{ t += '- **' + p.name + ':** ' + (data[e.id][i].trim() || '-') + '\n'; });
+      t += '\n## ' + e.tab + '\n\nFunction: ' + e.title + '\n';
+      PARTS.forEach((p,i)=>{ t += '\n**' + p.name + '**\n\n' + qaLines(e.id,i,'') + '\n'; });
     });
     return t;
   }
   function planOf(id){
     const e = exOf(id);
-    return 'Function: ' + e.title + '\n' + PARTS.map((p,i)=> p.name + ': ' + (data[id][i].trim() || '-')).join('\n');
+    return 'Function: ' + e.title + '\n\n' + PARTS.map((p,i)=> p.name + '\n' + qaLines(id,i,'')).join('\n\n');
   }
   function partPrompt(id, i){
     const e = exOf(id), p = PARTS[i];
     return "I am working on the Maria's Tacos app (FastAPI, SQLite, one HTML page).\n" +
       'The feature: ' + e.title + '.\n\n' +
       'Your job is only ' + p.job + '. The code for this is mostly in ' + p.file + '.\n' +
-      'My plan for this part: ' + data[id][i].trim() + '\n\n' +
+      'My plan for this part:\n' + qaLines(id,i,'') + '\n\n' +
       'Make the smallest change that does this. Do not touch the other parts. Tell me what you changed in plain words.';
   }
 
@@ -130,34 +154,34 @@
   function render(){
     const e = exOf(cur);
     document.getElementById('tabs').innerHTML = EX.map(x=>{
-      const full = data[x.id].every(v=>v.trim());
+      const full = PARTS.every((p,i)=>partDone(x.id,i));
       return '<button class="tab' + (x.id===cur?' on':'') + (full?' full':'') + '" onclick="pick(\'' + x.id + '\')">' + x.tab + '</button>';
     }).join('');
-    let h = '<div class="fn">' + e.title + '</div>';
+    let h = '<div class="fn">' + e.heading + '</div>';
     h += flowHtml(e);
+    if(e.mock) h += '<div class="mock"><div class="mh">mockup inspiration</div><img src="/exercise-assets/rating-mockup.png" alt="Mockup of the rating feature"></div>';
     if(e.timer) h += '<div class="timer"><span class="time" id="time">3:00</span><button class="b" id="startBtn" onclick="startTimer()">start 3 min</button></div>';
     PARTS.forEach((p,i)=>{
-      h += '<div class="card" id="c' + i + '"><div class="h"><b>' + p.name + '</b><span class="file">' + p.file + '</span></div><div class="q">' + p.q + '</div>' +
-        '<textarea id="a' + i + '" maxlength="160" spellcheck="false"></textarea>' +
-        '<div class="cardfoot"><button class="b" id="pb' + i + '" onclick="copyPart(' + i + ')">copy prompt</button></div></div>';
+      h += '<div class="card" id="c' + i + '"><div class="h"><b>' + p.name + '</b><span class="file">' + p.file + '</span></div>';
+      e.qs[i].forEach((q,k)=>{ h += '<div class="q">' + q + '</div><textarea id="a' + i + '_' + k + '" maxlength="200" spellcheck="false"></textarea>'; });
+      h += '<div class="cardfoot"><button class="b" id="pb' + i + '" onclick="copyPart(' + i + ')">copy prompt</button></div></div>';
     });
     document.getElementById('view').innerHTML = h;
     PARTS.forEach((p,i)=>{
-      const ta = document.getElementById('a'+i);
-      ta.value = data[cur][i];
-      ta.addEventListener('input', ()=>{ data[cur][i] = ta.value; queueSave(); refresh(); });
+      e.qs[i].forEach((q,k)=>{
+        const ta = document.getElementById('a' + i + '_' + k);
+        ta.value = data[cur][i][k];
+        ta.addEventListener('input', ()=>{ data[cur][i][k] = ta.value; queueSave(); refresh(); });
+      });
     });
     refresh();
   }
   function refresh(){
-    let n = 0;
     PARTS.forEach((p,i)=>{
-      const filled = data[cur][i].trim().length > 0;
-      document.getElementById('c'+i).classList.toggle('done', filled);
-      document.getElementById('pb'+i).disabled = !filled;
-      if(filled) n++;
+      document.getElementById('c'+i).classList.toggle('done', partDone(cur,i));
+      document.getElementById('pb'+i).disabled = !partAny(cur,i);
     });
-    document.querySelectorAll('.tab').forEach((t,k)=> t.classList.toggle('full', data[EX[k].id].every(v=>v.trim())));
+    document.querySelectorAll('.tab').forEach((t,k)=> t.classList.toggle('full', PARTS.every((p,i)=>partDone(EX[k].id,i))));
   }
   const ARROW = {
     single:'<svg viewBox="0 0 100 100"><path d="M 0 28 H 62 V 0 L 100 50 L 62 100 V 72 H 0 Z" fill="#ff6f61"/></svg>',
@@ -195,7 +219,7 @@
     a.href = URL.createObjectURL(new Blob([markdown()], {type:'text/markdown'}));
     a.download = 'workshop-answers.md'; a.click();
   }
-  function clearThis(){ data[cur] = ['','','','']; queueSave(); render(); }
+  function clearThis(){ data[cur] = norm(exOf(cur), null); queueSave(); render(); }
 
   // ---------- timer (exercise 2 only) ----------
   let left = 180, tick = null;
