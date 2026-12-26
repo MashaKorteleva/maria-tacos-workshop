@@ -29,6 +29,11 @@
     letter-spacing:.02em;
   }
   header .tag{ margin-left:auto; font-size:14px; color:#bcd3d8; font-style:italic; }
+  header .exlink{
+    background:var(--coral); color:#fff; text-decoration:none; font-weight:700;
+    font-size:14px; padding:8px 14px; border-radius:8px; white-space:nowrap;
+  }
+  header .exlink:hover{ filter:brightness(1.08); }
   .wrap{ max-width:760px; margin:0 auto; padding:34px 24px 60px; }
   .lead{
     font-size:19px; color:var(--ink); margin-bottom:26px;
@@ -103,6 +108,7 @@
     <span class="logo">🌮</span>
     <h1>Maria's Tacos</h1>
     <span class="tag">Frankfurt &middot; Berlin &middot; Munich</span>
+    <a class="exlink" href="/exercise">Exercise</a>
   </header>
   <div class="wrap">
     <div id="listView">
