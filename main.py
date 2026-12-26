@@ -66,6 +66,39 @@ def exercise():
     return HTMLResponse((STATIC_DIR / "exercise.html").read_text(encoding="utf-8"))
 
 
+# ---- Workshop workbook: saves the attendee's exercise answers to a markdown file ----
+import json
+
+WORKBOOK_JSON = Path(__file__).parent / ".workbook.json"
+WORKBOOK_MD = Path(__file__).parent / "workshop-answers.md"
+WORKBOOK_PARTS = ["Front end", "API", "Backend service", "Database"]
+WORKBOOK_EXERCISES = [
+    ("ex1", "Exercise 1: together", "Customer submits a rating"),
+    ("ex2", "Exercise 2: your turn", "Restaurant shows its average and number of ratings"),
+]
+
+
+@app.get("/api/workbook", include_in_schema=False)
+def workbook_load():
+    if WORKBOOK_JSON.exists():
+        return json.loads(WORKBOOK_JSON.read_text(encoding="utf-8"))
+    return {}
+
+
+@app.post("/api/workbook", include_in_schema=False)
+def workbook_save(answers: dict[str, list[str]]):
+    clean = {k: [str(v)[:160] for v in (answers.get(k) or [])][:4] for k, _, _ in WORKBOOK_EXERCISES}
+    WORKBOOK_JSON.write_text(json.dumps(clean), encoding="utf-8")
+    md = "# My workshop answers\n\nApp: Maria's Tacos (FastAPI, SQLite, one HTML page).\n"
+    for key, tab, title in WORKBOOK_EXERCISES:
+        md += f"\n## {tab}\n\nFunction: {title}\n\n"
+        vals = clean[key] + [""] * 4
+        for name, val in zip(WORKBOOK_PARTS, vals):
+            md += f"- **{name}:** {val.strip() or '-'}\n"
+    WORKBOOK_MD.write_text(md, encoding="utf-8")
+    return {"saved": True}
+
+
 @app.get("/docs-link", include_in_schema=False)
 def docs_link():
     return RedirectResponse(url="/docs")
